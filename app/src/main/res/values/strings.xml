@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">FilmKoleksiKu</string>
+    <string name="belum_ada_film">Belum ada film</string>
 </resources>
