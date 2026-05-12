@@ -23,7 +23,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,7 +43,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.biamtiero0060.filmkoleksiku.R
 import com.biamtiero0060.filmkoleksiku.util.ViewModelFactory
-import androidx.compose.runtime.collectAsState
 
 val detailBlueGradient = Brush.horizontalGradient(
     colors = listOf(
@@ -61,10 +63,13 @@ fun DetailScreen(
     val viewModel: DetailViewModel = viewModel(factory = factory)
 
     var title by remember { mutableStateOf("") }
-    var genre by remember { mutableStateOf("") }
+    var selectedGenreId by remember { mutableLongStateOf(0L) }
     var year by remember { mutableStateOf("") }
-    var rating by remember { mutableStateOf(3) }
+    var rating by remember { mutableIntStateOf(3) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+
+    val genres by viewModel.genres.collectAsState()
+    val movie by viewModel.movie.collectAsState()
 
     LaunchedEffect(movieId) {
         if (movieId != null) {
@@ -72,13 +77,13 @@ fun DetailScreen(
         }
     }
 
-    LaunchedEffect(viewModel.movie.collectAsState().value) {
-        val movie = viewModel.movie.value
-        if (movie != null) {
-            title = movie.title
-            genre = movie.genre
-            year = movie.year.toString()
-            rating = movie.rating.toInt()
+    LaunchedEffect(movie) {
+        val currentMovie = movie
+        if (currentMovie != null && movieId != null) {
+            title = currentMovie.title
+            selectedGenreId = currentMovie.genreId
+            year = currentMovie.year.toString()
+            rating = currentMovie.rating.toInt()
         }
     }
 
@@ -141,12 +146,36 @@ fun DetailScreen(
             )
 
             OutlinedTextField(
-                value = genre,
-                onValueChange = { genre = it },
-                label = { Text("Genre") },
+                value = genres.find { it.id == selectedGenreId }?.name ?: "",
+                onValueChange = {},
+                label = { Text("Genre (Pilih dari preset)") },
                 modifier = Modifier.fillMaxWidth(),
+                enabled = false,
                 singleLine = true
             )
+
+            Text(
+                text = "Pilih Genre:",
+                fontSize = 12.sp,
+                color = Color.Gray
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                genres.forEach { genre ->
+                    Button(
+                        onClick = { selectedGenreId = genre.id },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (selectedGenreId == genre.id) Color(0xFF1E88E5) else Color.Gray
+                        ),
+                        modifier = Modifier.padding(4.dp)
+                    ) {
+                        Text(genre.name, fontSize = 10.sp)
+                    }
+                }
+            }
 
             OutlinedTextField(
                 value = year,
@@ -170,10 +199,7 @@ fun DetailScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(
                             selected = rating == option,
-                            onClick = { rating = option },
-                            colors = androidx.compose.material3.RadioButtonDefaults.colors(
-                                selectedColor = Color(0xFF1E88E5)
-                            )
+                            onClick = { rating = option }
                         )
                         Text(
                             text = option.toString(),
@@ -185,7 +211,7 @@ fun DetailScreen(
 
             Button(
                 onClick = {
-                    if (title.isBlank() || genre.isBlank() || year.isBlank()) {
+                    if (title.isBlank() || selectedGenreId == 0L || year.isBlank()) {
                         Toast.makeText(context, "Semua field harus diisi", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
@@ -198,10 +224,10 @@ fun DetailScreen(
                     }
 
                     if (isEditMode && movieId != null) {
-                        viewModel.update(movieId, title, genre, yearInt, rating.toFloat())
+                        viewModel.update(movieId, title, selectedGenreId, yearInt, rating.toFloat())
                         Toast.makeText(context, "Film berhasil diupdate", Toast.LENGTH_SHORT).show()
                     } else {
-                        viewModel.insert(title, genre, yearInt, rating.toFloat())
+                        viewModel.insert(title, selectedGenreId, yearInt, rating.toFloat())
                         Toast.makeText(context, "Film berhasil ditambahkan", Toast.LENGTH_SHORT).show()
                     }
                     onNavigateBack()
@@ -217,37 +243,39 @@ fun DetailScreen(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Hapus Film") },
-            text = { Text("Apakah Anda yakin ingin menghapus film ini?") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.movie.value?.let { movie ->
-                            viewModel.delete(movie)
-                            Toast.makeText(context, "Film berhasil dihapus", Toast.LENGTH_SHORT).show()
-                        }
-                        showDeleteDialog = false
-                        onNavigateBack()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF1565C0)
-                    )
-                ) {
-                    Text("Hapus", color = Color.White)
+        val currentMovie = movie
+        if (currentMovie != null) {
+            AlertDialog(
+                onDismissRequest = { showDeleteDialog = false },
+                title = { Text("Hapus Film") },
+                text = { Text("Apakah Anda yakin ingin menghapus film ini?\nFilm akan dipindahkan ke Recycle Bin.") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val genreName = genres.find { it.id == currentMovie.genreId }?.name ?: ""
+                            viewModel.deleteWithBackup(currentMovie, genreName)
+                            Toast.makeText(context, "Film dipindahkan ke Recycle Bin", Toast.LENGTH_SHORT).show()
+                            showDeleteDialog = false
+                            onNavigateBack()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF1565C0)
+                        )
+                    ) {
+                        Text("Hapus", color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    Button(
+                        onClick = { showDeleteDialog = false },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Gray
+                        )
+                    ) {
+                        Text("Batal", color = Color.White)
+                    }
                 }
-            },
-            dismissButton = {
-                Button(
-                    onClick = { showDeleteDialog = false },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Gray
-                    )
-                ) {
-                    Text("Batal", color = Color.White)
-                }
-            }
-        )
+            )
+        }
     }
 }

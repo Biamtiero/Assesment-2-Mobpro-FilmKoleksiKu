@@ -8,7 +8,7 @@ data class Movie(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
     val title: String,
-    val genre: String,
+    val genreId: Long,
     val year: Int,
     val rating: Float,
     val isWatched: Boolean = false

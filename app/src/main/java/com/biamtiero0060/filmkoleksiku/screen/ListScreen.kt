@@ -68,18 +68,24 @@ val blueGradient = Brush.horizontalGradient(
 @Composable
 fun ListScreen(
     onNavigateToAdd: () -> Unit,
-    onNavigateToEdit: (Long) -> Unit
+    onNavigateToEdit: (Long) -> Unit,
+    onNavigateToRecycleBin: () -> Unit
 ) {
     val context = LocalContext.current
     val factory = ViewModelFactory(context)
     val viewModel: MainViewModel = viewModel(factory = factory)
     val movies by viewModel.movies.collectAsState()
+    val genres by viewModel.genres.collectAsState()
 
     val settingsDataStore = remember { SettingsDataStore(context) }
     val isDarkTheme by settingsDataStore.getThemeMode.collectAsState(initial = false)
     val coroutineScope = rememberCoroutineScope()
 
     var isListView by remember { mutableStateOf(true) }
+
+    fun getGenreName(genreId: Long): String {
+        return genres.find { it.id == genreId }?.name ?: "Unknown"
+    }
 
     Scaffold(
         topBar = {
@@ -99,6 +105,14 @@ fun ListScreen(
                     .background(brush = blueGradient)
                     .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)),
                 actions = {
+                    IconButton(onClick = onNavigateToRecycleBin) {
+                        Icon(
+                            painter = painterResource(id = android.R.drawable.ic_menu_delete),
+                            contentDescription = "Recycle Bin",
+                            tint = Color.White
+                        )
+                    }
+
                     IconButton(
                         onClick = {
                             coroutineScope.launch {
@@ -183,6 +197,7 @@ fun ListScreen(
                     items(movies) { movie ->
                         MovieListItem(
                             movie = movie,
+                            genreName = getGenreName(movie.genreId),
                             onClick = { onNavigateToEdit(movie.id) }
                         )
                         Divider(
@@ -204,6 +219,7 @@ fun ListScreen(
                     items(movies) { movie ->
                         MovieGridItem(
                             movie = movie,
+                            genreName = getGenreName(movie.genreId),
                             onClick = { onNavigateToEdit(movie.id) }
                         )
                     }
@@ -216,6 +232,7 @@ fun ListScreen(
 @Composable
 fun MovieListItem(
     movie: Movie,
+    genreName: String,
     onClick: () -> Unit
 ) {
     Row(
@@ -229,11 +246,12 @@ fun MovieListItem(
             Text(
                 text = movie.title,
                 fontWeight = FontWeight.Bold,
-                fontSize = 16.sp
+                fontSize = 16.sp,
+                color = Color.Black
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = movie.genre,
+                text = genreName,
                 fontSize = 14.sp,
                 color = Color.Gray
             )
@@ -264,6 +282,7 @@ fun MovieListItem(
 @Composable
 fun MovieGridItem(
     movie: Movie,
+    genreName: String,
     onClick: () -> Unit
 ) {
     Card(
@@ -273,7 +292,7 @@ fun MovieGridItem(
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFFF5F5F5)
+            containerColor = Color.White
         )
     ) {
         Column(
@@ -293,9 +312,9 @@ fun MovieGridItem(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = movie.genre,
+                text = genreName,
                 fontSize = 12.sp,
-                color = Color.Gray
+                color = Color(0xFF666666)
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -304,7 +323,7 @@ fun MovieGridItem(
                 Text(
                     text = "${movie.year}",
                     fontSize = 11.sp,
-                    color = Color.Gray
+                    color = Color(0xFF888888)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(

@@ -19,6 +19,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.biamtiero0060.filmkoleksiku.screen.DetailScreen
 import com.biamtiero0060.filmkoleksiku.screen.ListScreen
+import com.biamtiero0060.filmkoleksiku.screen.RecycleBinScreen
 import com.biamtiero0060.filmkoleksiku.ui.theme.FilmKoleksiKuTheme
 import com.biamtiero0060.filmkoleksiku.util.SettingsDataStore
 
@@ -30,13 +31,8 @@ class MainActivity : ComponentActivity() {
             val settingsDataStore = remember { SettingsDataStore(context) }
             val isDarkTheme by settingsDataStore.getThemeMode.collectAsState(initial = false)
 
-            FilmKoleksiKuTheme(
-                darkTheme = isDarkTheme
-            ) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
+            FilmKoleksiKuTheme(darkTheme = isDarkTheme) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     FilmKoleksiApp()
                 }
             }
@@ -48,27 +44,19 @@ class MainActivity : ComponentActivity() {
 fun FilmKoleksiApp() {
     val navController = rememberNavController()
 
-    NavHost(
-        navController = navController,
-        startDestination = "list"
-    ) {
+    NavHost(navController = navController, startDestination = "list") {
         composable("list") {
             ListScreen(
-                onNavigateToAdd = {
-                    navController.navigate("add")
-                },
-                onNavigateToEdit = { movieId ->
-                    navController.navigate("edit/$movieId")
-                }
+                onNavigateToAdd = { navController.navigate("add") },
+                onNavigateToEdit = { movieId -> navController.navigate("edit/$movieId") },
+                onNavigateToRecycleBin = { navController.navigate("recyclebin") }
             )
         }
 
         composable("add") {
             DetailScreen(
                 movieId = null,
-                onNavigateBack = {
-                    navController.popBackStack()
-                }
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 
@@ -79,9 +67,13 @@ fun FilmKoleksiApp() {
             val movieId = backStackEntry.arguments?.getLong("movieId")
             DetailScreen(
                 movieId = movieId,
-                onNavigateBack = {
-                    navController.popBackStack()
-                }
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable("recyclebin") {
+            RecycleBinScreen(
+                onNavigateBack = { navController.popBackStack() }
             )
         }
     }
